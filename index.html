@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>กระปุกหมูออมสิน - บันทึกการออมเงิน</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Thai (ไม่มีหัว) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Thai"', 'sans-serif'],
+                    },
+                    colors: {
+                        piggy: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #fff1f2;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* ซ่อน Scrollbar แต่ยังเลื่อนได้ */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 16px);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-800 antialiased flex justify-center min-h-screen">
+
+    <!-- Mobile App Container -->
+    <div class="w-full max-w-md bg-piggy-50 min-h-screen flex flex-col relative shadow-2xl overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-piggy-400 to-pink-400 text-white px-5 pt-6 pb-8 rounded-b-[2rem] shadow-md relative z-10">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-11 h-11 bg-white/25 rounded-full flex items-center justify-center text-2xl shadow-inner">
+                        🐷
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-wide leading-tight">กระปุกหมูออมสิน</h1>
+                        <p class="text-xs text-pink-100" id="sync-status-badge">
+                            <i class="fa-solid fa-circle-check mr-1"></i> โหมดทดลอง (Local)
+                        </p>
+                    </div>
+                </div>
+                <button onclick="fetchDataFromSheet()" id="refresh-btn" class="w-9 h-9 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center transition active:scale-95" title="ซิงค์ข้อมูล">
+                    <i class="fa-solid fa-rotate text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Total Savings Summary Card (Floating) -->
+            <div class="mt-5 bg-white/20 backdrop-blur-md rounded-2xl p-4 border border-white/30 flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-pink-50 font-medium">ยอดเงินออมทั้งหมด</p>
+                    <h2 class="text-3xl font-bold mt-0.5" id="total-saved-display">฿0</h2>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-pink-50 font-medium">เป้าหมายทั้งหมด</p>
+                    <p class="text-base font-semibold mt-0.5" id="total-goals-count">0 รายการ</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto no-scrollbar px-4 pt-5 pb-28">
+            
+            <!-- TAB 1: หน้าหลัก (รายการเป้าหมาย) -->
+            <section id="tab-home" class="space-y-4">
+                <div class="flex justify-between items-center px-1">
+                    <h3 class="font-bold text-gray-700 text-base">เป้าหมายของฉัน</h3>
+                    <button onclick="switchTab('add')" class="text-xs font-medium text-piggy-500 bg-piggy-100 px-3 py-1.5 rounded-full hover:bg-piggy-200 transition">
+                        <i class="fa-solid fa-plus mr-1"></i> เพิ่มเป้าหมาย
+                    </button>
+                </div>
+
+                <!-- Goals Container -->
+                <div id="goals-list" class="space-y-3.5">
+                    <!-- Dynamic Goal Cards will be rendered here -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-goals" class="hidden text-center py-12 px-4">
+                    <div class="text-6xl mb-3 opacity-80">🐽</div>
+                    <h4 class="font-semibold text-gray-600">ยังไม่มีเป้าหมายการออม</h4>
+                    <p class="text-xs text-gray-400 mt-1 mb-5">เริ่มหยอดกระปุกเพื่อซื้อของที่คุณอยากได้กันเถอะ!</p>
+                    <button onclick="switchTab('add')" class="bg-piggy-400 text-white px-6 py-2.5 rounded-full text-sm font-medium shadow-lg shadow-piggy-200 hover:bg-piggy-500 transition active:scale-95">
+                        สร้างเป้าหมายแรก
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAB 2: เพิ่มเป้าหมายใหม่ -->
+            <section id="tab-add" class="hidden space-y-4">
+                <div class="glass-card rounded-3xl p-5 shadow-sm border border-pink-100">
+                    <h3 class="font-bold text-gray-800 text-lg mb-4 flex items-center">
+                        <span class="w-8 h-8 rounded-full bg-piggy-100 text-piggy-500 flex items-center justify-center mr-2 text-sm">
+                            <i class="fa-solid fa-gift"></i>
+                        </span>
+                        เพิ่มสินค้าที่อยากซื้อ
+                    </h3>
+
+                    <form id="add-goal-form" onsubmit="handleAddGoal(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">ชื่อสินค้า / เป้าหมาย</label>
+                            <input type="text" id="goal-name" required placeholder="เช่น iPhone 16, กระเป๋าใบใหม่, เที่ยวญี่ปุ่น" 
+                                class="w-full px-4 py-3 rounded-2xl bg-piggy-50/70 border border-pink-200 focus:border-piggy-400 focus:ring-2 focus:ring-piggy-200 outline-none text-sm transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">ราคาเป้าหมาย (บาท)</label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">฿</span>
+                                <input type="number" id="goal-target" required min="1" step="any" placeholder="0.00" 
+                                    class="w-full pl-9 pr-4 py-3 rounded-2xl bg-piggy-50/70 border border-pink-200 focus:border-piggy-400 focus:ring-2 focus:ring-piggy-200 outline-none text-sm transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">เงินตั้งต้นที่มีแล้ว (บาท)</label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">฿</span>
+                                <input type="number" id="goal-initial" min="0" step="any" value="0" placeholder="0.00" 
+                                    class="w-full pl-9 pr-4 py-3 rounded-2xl bg-piggy-50/70 border border-pink-200 focus:border-piggy-400 focus:ring-2 focus:ring-piggy-200 outline-none text-sm transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">เลือกไอคอนน่ารักๆ</label>
+                            <div class="grid grid-cols-6 gap-2" id="icon-selector">
+                                <!-- Emoji buttons -->
+                                <button type="button" onclick="selectIcon('📱')" class="icon-btn p-2.5 rounded-xl border-2 border-piggy-400 bg-piggy-100 text-xl transition">📱</button>
+                                <button type="button" onclick="selectIcon('👜')" class="icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition">👜</button>
+                                <button type="button" onclick="selectIcon('👟')" class="icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition">👟</button>
+                                <button type="button" onclick="selectIcon('✈️')" class="icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition">✈️</button>
+                                <button type="button" onclick="selectIcon('💻')" class="icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition">💻</button>
+                                <button type="button" onclick="selectIcon('🎁')" class="icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition">🎁</button>
+                            </div>
+                            <input type="hidden" id="goal-icon" value="📱">
+                        </div>
+
+                        <button type="submit" id="btn-submit-goal" class="w-full bg-gradient-to-r from-piggy-400 to-pink-500 text-white font-semibold py-3.5 rounded-2xl shadow-lg shadow-piggy-200 hover:opacity-95 active:scale-[0.98] transition mt-2">
+                            <i class="fa-solid fa-piggy-bank mr-2"></i> บันทึกเป้าหมาย
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 3: ประวัติการออม -->
+            <section id="tab-history" class="hidden space-y-4">
+                <div class="flex justify-between items-center px-1">
+                    <h3 class="font-bold text-gray-700 text-base">ประวัติการหยอดกระปุก</h3>
+                    <span class="text-xs text-gray-400" id="history-count">0 รายการ</span>
+                </div>
+                
+                <div id="history-list" class="space-y-2.5">
+                    <!-- Dynamic History items -->
+                </div>
+
+                <div id="empty-history" class="hidden text-center py-12">
+                    <div class="text-5xl mb-3 opacity-60">📝</div>
+                    <p class="text-sm text-gray-400">ยังไม่มีประวัติการออมเงิน</p>
+                </div>
+            </section>
+
+            <!-- TAB 4: ตั้งค่า & เชื่อมต่อ Google Sheet -->
+            <section id="tab-settings" class="hidden space-y-4">
+                <div class="glass-card rounded-3xl p-5 shadow-sm border border-pink-100">
+                    <h3 class="font-bold text-gray-800 text-lg mb-2 flex items-center">
+                        <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-500 flex items-center justify-center mr-2 text-sm">
+                            <i class="fa-solid fa-table"></i>
+                        </span>
+                        เชื่อมต่อ Google Sheet
+                    </h3>
+                    <p class="text-xs text-gray-500 mb-4 leading-relaxed">
+                        นำ <strong>Web App URL</strong> ที่ได้จากการ Deploy Google Apps Script มาวางด้านล่าง เพื่อจัดเก็บข้อมูลลง Google Sheet ของคุณแบบอัตโนมัติ
+                    </p>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600 mb-1.5">Google Apps Script Web App URL</label>
+                            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/..." 
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-piggy-400 focus:ring-2 focus:ring-piggy-200 outline-none text-xs transition">
+                        </div>
+                        <button onclick="saveGasUrl()" class="w-full bg-piggy-500 text-white font-medium py-2.5 rounded-xl text-sm shadow-md shadow-piggy-200 hover:bg-piggy-600 transition active:scale-95">
+                            <i class="fa-solid fa-link mr-1.5"></i> บันทึกการเชื่อมต่อ
+                        </button>
+                        <button onclick="clearGasUrl()" class="w-full bg-gray-100 text-gray-600 font-medium py-2.5 rounded-xl text-xs hover:bg-gray-200 transition">
+                            ยกเลิกการเชื่อมต่อ (กลับไปใช้ Local Mode)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-3xl p-5 shadow-sm border border-pink-100">
+                    <h4 class="font-bold text-gray-700 text-sm mb-2">เกี่ยวกับแอป</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">
+                        เวอร์ชัน 1.0 • ออกแบบสำหรับใช้งานบนสมาร์ทโฟน<br>
+                        ข้อมูลในโหมด Local จะถูกเก็บไว้ในเครื่องของคุณ หากต้องการซิงค์ข้ามอุปกรณ์โปรดเชื่อมต่อ Google Sheet ครับ
+                    </p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation Bar -->
+        <nav class="fixed bottom-0 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-pink-100 px-6 py-2.5 safe-bottom flex justify-between items-center z-30 rounded-t-3xl shadow-[0_-4px_20px_rgba(244,63,94,0.08)]">
+            <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center space-y-1 text-piggy-500 transition w-14">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="text-[10px] font-medium">หน้าหลัก</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center space-y-1 text-gray-400 hover:text-piggy-400 transition w-14">
+                <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                <span class="text-[10px] font-medium">ประวัติ</span>
+            </button>
+            <!-- Floating Add Button in Center -->
+            <button onclick="switchTab('add')" id="nav-add" class="relative -top-5 w-14 h-14 bg-gradient-to-tr from-piggy-500 to-pink-400 text-white rounded-full shadow-lg shadow-piggy-300 flex items-center justify-center text-2xl border-4 border-white hover:scale-105 active:scale-95 transition">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center space-y-1 text-gray-400 hover:text-piggy-400 transition w-14">
+                <i class="fa-solid fa-gear text-lg"></i>
+                <span class="text-[10px] font-medium">ตั้งค่า</span>
+            </button>
+            <div class="w-14 flex flex-col items-center space-y-1 text-gray-300 cursor-not-allowed" title="เร็วๆ นี้">
+                <i class="fa-solid fa-chart-pie text-lg"></i>
+                <span class="text-[10px] font-medium">สถิติ</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Modal: หยอดกระปุก (Deposit) -->
+    <div id="deposit-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-3xl p-6 shadow-2xl transform transition-all animate-slide-up">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center space-x-2.5">
+                    <span id="modal-goal-icon" class="text-2xl bg-piggy-50 p-2 rounded-xl">📱</span>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base" id="modal-goal-name">ชื่อสินค้า</h3>
+                        <p class="text-xs text-gray-400" id="modal-goal-remaining">เหลืออีก ฿0</p>
+                    </div>
+                </div>
+                <button onclick="closeDepositModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center hover:bg-gray-200">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleDeposit(event)" class="space-y-4">
+                <input type="hidden" id="deposit-goal-id">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1.5">จำนวนเงินที่ต้องการหยอดกระปุก (บาท)</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-piggy-500 font-bold text-lg">฿</span>
+                        <input type="number" id="deposit-amount" required min="1" step="any" placeholder="0" 
+                            class="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-piggy-50 border-2 border-piggy-200 focus:border-piggy-400 outline-none text-xl font-bold text-piggy-600 transition">
+                    </div>
+                    <!-- Quick Amount Chips -->
+                    <div class="flex gap-2 mt-2.5 overflow-x-auto no-scrollbar">
+                        <button type="button" onclick="setQuickAmount(20)" class="px-3 py-1 bg-pink-50 text-piggy-600 border border-pink-200 rounded-full text-xs font-medium hover:bg-piggy-100">+20</button>
+                        <button type="button" onclick="setQuickAmount(50)" class="px-3 py-1 bg-pink-50 text-piggy-600 border border-pink-200 rounded-full text-xs font-medium hover:bg-piggy-100">+50</button>
+                        <button type="button" onclick="setQuickAmount(100)" class="px-3 py-1 bg-pink-50 text-piggy-600 border border-pink-200 rounded-full text-xs font-medium hover:bg-piggy-100">+100</button>
+                        <button type="button" onclick="setQuickAmount(500)" class="px-3 py-1 bg-pink-50 text-piggy-600 border border-pink-200 rounded-full text-xs font-medium hover:bg-piggy-100">+500</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1.5">บันทึกช่วยจำ (ไม่บังคับ)</label>
+                    <input type="text" id="deposit-note" placeholder="เช่น ค่าขนมเหลือ, โบนัส" 
+                        class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:border-piggy-400 outline-none text-sm">
+                </div>
+                <button type="submit" id="btn-confirm-deposit" class="w-full bg-gradient-to-r from-piggy-400 to-pink-500 text-white font-semibold py-3.5 rounded-2xl shadow-lg shadow-piggy-200 active:scale-[0.98] transition">
+                    <i class="fa-solid fa-coins mr-2"></i> ยืนยันการหยอดกระปุก
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Toast Message -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-5 py-2.5 rounded-full text-xs font-medium shadow-xl z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center space-x-2">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-msg">บันทึกสำเร็จ!</span>
+    </div>
+
+    <!-- Global Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white/70 backdrop-blur-[2px] z-50 hidden flex flex-col items-center justify-center">
+        <div class="text-5xl animate-bounce mb-2">🐷</div>
+        <p class="text-sm font-medium text-piggy-600">กำลังซิงค์ข้อมูล...</p>
+    </div>
+
+    <script>
+        // --- State & Config ---
+        let state = {
+            goals: [],
+            history: [],
+            gasUrl: localStorage.getItem('piggy_gas_url') || ''
+        };
+
+        // --- Initialization ---
+        window.onload = function() {
+            document.getElementById('gas-url-input').value = state.gasUrl;
+            updateSyncBadge();
+            if (state.gasUrl) {
+                fetchDataFromSheet();
+            } else {
+                loadFromLocal();
+                renderAll();
+            }
+        };
+
+        // --- UI Navigation ---
+        function switchTab(tabName) {
+            const tabs = ['home', 'add', 'history', 'settings'];
+            tabs.forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (navBtn && t !== 'add') {
+                    navBtn.classList.remove('text-piggy-500');
+                    navBtn.classList.add('text-gray-400');
+                }
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${tabName}`);
+            if (activeNav && tabName !== 'add') {
+                activeNav.classList.remove('text-gray-400');
+                activeNav.classList.add('text-piggy-500');
+            }
+        }
+
+        function selectIcon(emoji) {
+            document.getElementById('goal-icon').value = emoji;
+            document.querySelectorAll('.icon-btn').forEach(btn => {
+                if (btn.textContent === emoji) {
+                    btn.className = 'icon-btn p-2.5 rounded-xl border-2 border-piggy-400 bg-piggy-100 text-xl transition';
+                } else {
+                    btn.className = 'icon-btn p-2.5 rounded-xl border border-pink-100 bg-white text-xl transition';
+                }
+            });
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            icon.className = isError ? 'fa-solid fa-circle-exclamation text-rose-400' : 'fa-solid fa-circle-check text-emerald-400';
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2600);
+        }
+
+        function setLoading(isLoading) {
+            document.getElementById('loading-overlay').classList.toggle('hidden', !isLoading);
+        }
+
+        function updateSyncBadge() {
+            const badge = document.getElementById('sync-status-badge');
+            if (state.gasUrl) {
+                badge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1"></i> เชื่อมต่อ Google Sheet';
+            } else {
+                badge.innerHTML = '<i class="fa-solid fa-mobile-screen mr-1"></i> โหมดทดลอง (Local)';
+            }
+        }
+
+        // --- Data Layer (LocalStorage & Google Apps Script) ---
+        function loadFromLocal() {
+            const savedGoals = localStorage.getItem('piggy_goals');
+            const savedHistory = localStorage.getItem('piggy_history');
+            state.goals = savedGoals ? JSON.parse(savedGoals) : [
+                { id: 'demo-1', name: 'กระเป๋าใบโปรด', target: 1500, saved: 650, icon: '👜', createdAt: new Date().toISOString() },
+                { id: 'demo-2', name: 'หูฟังไร้สาย', target: 3900, saved: 1200, icon: '🎁', createdAt: new Date().toISOString() }
+            ];
+            state.history = savedHistory ? JSON.parse(savedHistory) : [
+                { id: 'h-1', goalId: 'demo-1', goalName: 'กระเป๋าใบโปรด', amount: 650, note: 'เงินตั้งต้น', date: new Date().toISOString() }
+            ];
+        }
+
+        function saveToLocal() {
+            localStorage.setItem('piggy_goals', JSON.stringify(state.goals));
+            localStorage.setItem('piggy_history', JSON.stringify(state.history));
+        }
+
+        function saveGasUrl() {
+            const url = document.getElementById('gas-url-input').value.trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast('กรุณากรอก URL ของ Google Apps Script ให้ถูกต้อง', true);
+                return;
+            }
+            state.gasUrl = url;
+            localStorage.setItem('piggy_gas_url', url);
+            updateSyncBadge();
+            showToast('บันทึก URL แล้ว กำลังดึงข้อมูล...');
+            fetchDataFromSheet();
+        }
+
+        function clearGasUrl() {
+            state.gasUrl = '';
+            localStorage.removeItem('piggy_gas_url');
+            document.getElementById('gas-url-input').value = '';
+            updateSyncBadge();
+            loadFromLocal();
+            renderAll();
+            showToast('สลับเป็นโหมดทดลอง (Local) เรียบร้อย');
+        }
+
+        async function fetchDataFromSheet() {
+            if (!state.gasUrl) {
+                loadFromLocal();
+                renderAll();
+                showToast('รีเฟรชข้อมูล Local เรียบร้อย');
+                return;
+            }
+            setLoading(true);
+            try {
+                const res = await fetch(`${state.gasUrl}?action=getAll`);
+                const data = await res.json();
+                if (data.status === 'success') {
+                    state.goals = data.goals || [];
+                    state.history = data.history || [];
+                    renderAll();
+                    showToast('ซิงค์ข้อมูลจาก Google Sheet สำเร็จ');
+                } else {
+                    throw new Error(data.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('ไม่สามารถเชื่อมต่อ Google Sheet ได้', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function sendToSheet(payload) {
+            if (!state.gasUrl) return true; // Local mode
+            try {
+                const res = await fetch(state.gasUrl, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                return data.status === 'success';
+            } catch (err) {
+                console.error(err);
+                return false;
+            }
+        }
+
+        // --- Actions ---
+        async function handleAddGoal(e) {
+            e.preventDefault();
+            const name = document.getElementById('goal-name').value.trim();
+            const target = parseFloat(document.getElementById('goal-target').value);
+            const initial = parseFloat(document.getElementById('goal-initial').value) || 0;
+            const icon = document.getElementById('goal-icon').value;
+
+            const newGoal = {
+                id: 'g-' + Date.now(),
+                name,
+                target,
+                saved: initial,
+                icon,
+                createdAt: new Date().toISOString()
+            };
+
+            setLoading(true);
+            if (state.gasUrl) {
+                const ok = await sendToSheet({ action: 'addGoal', goal: newGoal });
+                if (!ok) {
+                    setLoading(false);
+                    showToast('บันทึกลง Sheet ไม่สำเร็จ', true);
+                    return;
+                }
+            }
+
+            state.goals.unshift(newGoal);
+            if (initial > 0) {
+                state.history.unshift({
+                    id: 'h-' + Date.now(),
+                    goalId: newGoal.id,
+                    goalName: name,
+                    amount: initial,
+                    note: 'เงินตั้งต้น',
+                    date: new Date().toISOString()
+                });
+            }
+            if (!state.gasUrl) saveToLocal();
+            
+            document.getElementById('add-goal-form').reset();
+            selectIcon('📱');
+            setLoading(false);
+            renderAll();
+            switchTab('home');
+            showToast('เพิ่มเป้าหมายใหม่เรียบร้อย!');
+        }
+
+        function openDepositModal(goalId) {
+            const goal = state.goals.find(g => g.id === goalId);
+            if (!goal) return;
+            const remaining = Math.max(0, goal.target - goal.saved);
+            document.getElementById('deposit-goal-id').value = goal.id;
+            document.getElementById('modal-goal-icon').textContent = goal.icon;
+            document.getElementById('modal-goal-name').textContent = goal.name;
+            document.getElementById('modal-goal-remaining').textContent = remaining > 0 ? `ขาดอีก ฿${remaining.toLocaleString()}` : 'ถึงเป้าหมายแล้ว! 🎉';
+            document.getElementById('deposit-amount').value = '';
+            document.getElementById('deposit-note').value = '';
+            document.getElementById('deposit-modal').classList.remove('hidden');
+        }
+
+        function closeDepositModal() {
+            document.getElementById('deposit-modal').classList.add('hidden');
+        }
+
+        function setQuickAmount(amount) {
+            document.getElementById('deposit-amount').value = amount;
+        }
+
+        async function handleDeposit(e) {
+            e.preventDefault();
+            const goalId = document.getElementById('deposit-goal-id').value;
+            const amount = parseFloat(document.getElementById('deposit-amount').value);
+            const note = document.getElementById('deposit-note').value.trim() || 'หยอดกระปุก';
+
+            const goal = state.goals.find(g => g.id === goalId);
+            if (!goal || amount <= 0) return;
+
+            const tx = {
+                id: 'h-' + Date.now(),
+                goalId: goal.id,
+                goalName: goal.name,
+                amount,
+                note,
+                date: new Date().toISOString()
+            };
+
+            setLoading(true);
+            if (state.gasUrl) {
+                const ok = await sendToSheet({ action: 'deposit', transaction: tx });
+                if (!ok) {
+                    setLoading(false);
+                    showToast('บันทึกการออมไม่สำเร็จ', true);
+                    return;
+                }
+            }
+
+            goal.saved = Number(goal.saved) + amount;
+            state.history.unshift(tx);
+            if (!state.gasUrl) saveToLocal();
+
+            closeDepositModal();
+            setLoading(false);
+            renderAll();
+            showToast(`หยอดกระปุก ฿${amount.toLocaleString()} สำเร็จ!`);
+        }
+
+        async function deleteGoal(goalId) {
+            setLoading(true);
+            if (state.gasUrl) {
+                const ok = await sendToSheet({ action: 'deleteGoal', goalId });
+                if (!ok) {
+                    setLoading(false);
+                    showToast('ลบข้อมูลไม่สำเร็จ', true);
+                    return;
+                }
+            }
+            state.goals = state.goals.filter(g => g.id !== goalId);
+            if (!state.gasUrl) saveToLocal();
+            setLoading(false);
+            renderAll();
+            showToast('ลบเป้าหมายเรียบร้อย');
+        }
+
+        // --- Rendering ---
+        function renderAll() {
+            renderSummary();
+            renderGoals();
+            renderHistory();
+        }
+
+        function renderSummary() {
+            const totalSaved = state.goals.reduce((sum, g) => sum + Number(g.saved), 0);
+            document.getElementById('total-saved-display').textContent = `฿${totalSaved.toLocaleString()}`;
+            document.getElementById('total-goals-count').textContent = `${state.goals.length} รายการ`;
+        }
+
+        function renderGoals() {
+            const container = document.getElementById('goals-list');
+            const emptyState = document.getElementById('empty-goals');
+            container.innerHTML = '';
+
+            if (state.goals.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            state.goals.forEach(g => {
+                const saved = Number(g.saved);
+                const target = Number(g.target);
+                const percent = target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
+                const isDone = percent >= 100;
+
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-3xl p-4 shadow-sm border border-pink-100 hover:shadow-md transition';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 rounded-2xl bg-piggy-50 flex items-center justify-center text-2xl shadow-inner">
+                                ${g.icon || '🐷'}
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-800 text-sm">${g.name}</h4>
+                                <p class="text-xs text-gray-400">เป้าหมาย ฿${target.toLocaleString()}</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteGoal('${g.id}')" class="text-gray-300 hover:text-rose-400 p-1.5 transition" title="ลบเป้าหมาย">
+                            <i class="fa-regular fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="mb-3">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-semibold ${isDone ? 'text-emerald-500' : 'text-piggy-500'}">
+                                ฿${saved.toLocaleString()} ${isDone ? '🎉 ครบแล้ว!' : ''}
+                            </span>
+                            <span class="font-medium text-gray-500">${percent}%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-pink-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500 ${isDone ? 'bg-emerald-400' : 'bg-gradient-to-r from-piggy-300 to-piggy-500'}" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+
+                    <button onclick="openDepositModal('${g.id}')" class="w-full py-2.5 rounded-xl text-xs font-semibold transition active:scale-[0.98] ${isDone ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-piggy-100 text-piggy-600 hover:bg-piggy-200'}">
+                        <i class="fa-solid fa-plus-circle mr-1"></i> ${isDone ? 'ออมเพิ่ม' : 'หยอดกระปุก'}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            const emptyState = document.getElementById('empty-history');
+            document.getElementById('history-count').textContent = `${state.history.length} รายการ`;
+            container.innerHTML = '';
+
+            if (state.history.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            state.history.forEach(h => {
+                const dateObj = new Date(h.date);
+                const dateStr = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+                const timeStr = dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+                const item = document.createElement('div');
+                item.className = 'glass-card rounded-2xl p-3.5 border border-pink-100 flex justify-between items-center';
+                item.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-arrow-up"></i>
+                        </div>
+                        <div>
+                            <h5 class="font-semibold text-gray-700 text-sm">${h.goalName}</h5>
+                            <p class="text-[11px] text-gray-400">${h.note} • ${dateStr} ${timeStr}</p>
+                        </div>
+                    </div>
+                    <span class="font-bold text-emerald-500 text-sm">+฿${Number(h.amount).toLocaleString()}</span>
+                `;
+                container.appendChild(item);
+            });
+        }
+    </script>
+</body>
+</html>
